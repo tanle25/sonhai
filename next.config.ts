@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  turbopack: {},
   webpack: (config, { isServer }) => {
     // Force @react-pdf/renderer to use browser build (not Node.js build)
     config.resolve.alias = {
