@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Order } from '@/lib/supabase/types'
 import type { CartItem } from '@/lib/supabase/types'
+import type { StoreInfo } from '@/lib/supabase/types'
 
 export function useOrders() {
   const [orders, setOrders] = useState<Order[]>([])
@@ -52,19 +53,14 @@ export function useOrders() {
 
 // ── HOOK: store info ──────────────────────────────────────────
 export function useStoreInfo() {
-  const [store, setStore] = useState<{
-    store_name: string
-    subtext: string
-    phone: string
-    address: string
-  } | null>(null)
+  const [store, setStore] = useState<StoreInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
 
   useEffect(() => {
     supabase
       .from('store_info')
-      .select('store_name, subtext, phone, address')
+      .select('id, store_name, subtext, phone, address, bank_name, bank_account_name, bank_account_number, invoice_template, updated_at')
       .single()
       .then(({ data }) => {
         if (data) setStore(data)
@@ -72,12 +68,19 @@ export function useStoreInfo() {
       })
   }, [supabase])
 
-  const updateStore = async (info: { store_name: string; subtext: string; phone: string; address: string }) => {
+  const updateStore = async (info: Omit<StoreInfo, 'id' | 'updated_at'>) => {
+    const updatedAt = new Date().toISOString()
     const { error } = await supabase
       .from('store_info')
-      .update({ ...info, updated_at: new Date().toISOString() })
+      .update({ ...info, updated_at: updatedAt })
       .eq('id', 'config')
-    if (!error) setStore(info)
+    if (!error) {
+      setStore({
+        id: 'config',
+        updated_at: updatedAt,
+        ...info,
+      })
+    }
     return { error }
   }
 

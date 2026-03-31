@@ -9,9 +9,13 @@ import type { Product } from '@/lib/supabase/types'
 export default function ProductsPage() {
   const { products, loading, add, update, remove } = useProducts()
 
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [inlineEditingId, setInlineEditingId] = useState<string | null>(null)
+  const [inlineName, setInlineName] = useState('')
+  const [inlinePrice, setInlinePrice] = useState('')
+  const [bulkStockValue, setBulkStockValue] = useState('')
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
+  const [bulkSaving, setBulkSaving] = useState(false)
 
   const [fName,  setFName]  = useState('')
   const [fUnit,  setFUnit]  = useState('')
@@ -32,23 +36,21 @@ export default function ProductsPage() {
     return products.filter(p => p.name.toLowerCase().includes(q))
   }, [products, search])
 
-  const startEdit = (p: Product) => {
-    setEditingId(p.id)
-    setFName(p.name)
-    setFUnit(p.unit)
-    setFPrice(String(p.price))
-    setFStock(String(p.stock))
-    setFErr(false)
-  }
-
-  const cancelEdit = () => {
-    setEditingId(null)
-    clearForm()
-  }
-
   const clearForm = () => {
     setFName(''); setFUnit(''); setFPrice(''); setFStock('')
     setFErr(false)
+  }
+
+  const startInlineEdit = (p: Product) => {
+    setInlineEditingId(p.id)
+    setInlineName(p.name)
+    setInlinePrice(String(p.price))
+  }
+
+  const cancelInlineEdit = () => {
+    setInlineEditingId(null)
+    setInlineName('')
+    setInlinePrice('')
   }
 
   const handleSave = async () => {
@@ -57,25 +59,37 @@ export default function ProductsPage() {
     }
     setFErr(false)
     setSaving(true)
-    if (editingId) {
-      await update(editingId, {
-        name: fName.trim(),
-        unit: fUnit.trim(),
-        price: Number(fPrice),
-        stock: Number(fStock),
-      })
-      toast('Đã cập nhật sản phẩm')
-      setEditingId(null)
-    } else {
-      await add({
-        name: fName.trim(),
-        unit: fUnit.trim(),
-        price: Number(fPrice),
-        stock: Number(fStock),
-      })
-      toast('Đã thêm sản phẩm')
-    }
+    await add({
+      name: fName.trim(),
+      unit: fUnit.trim(),
+      price: Number(fPrice),
+      stock: Number(fStock),
+    })
+    toast('Đã thêm sản phẩm')
     clearForm()
+    setSaving(false)
+  }
+
+  const handleInlineSave = async (id: string) => {
+    if (!inlineName.trim() || !inlinePrice) {
+      toast('Vui lòng nhập tên và giá')
+      return
+    }
+
+    setSaving(true)
+    const { error } = await update(id, {
+      name: inlineName.trim(),
+      price: Number(inlinePrice),
+    })
+
+    if (error) {
+      toast('Lỗi: ' + error.message)
+      setSaving(false)
+      return
+    }
+
+    toast('Đã cập nhật sản phẩm')
+    cancelInlineEdit()
     setSaving(false)
   }
 
@@ -83,6 +97,42 @@ export default function ProductsPage() {
     if (!confirm('Xoá sản phẩm này?')) return
     await remove(id)
     toast('Đã xoá sản phẩm')
+  }
+
+  const resetBulkStock = () => {
+    setBulkStockValue('')
+  }
+
+  const handleBulkStockSave = async () => {
+    if (!bulkStockValue) {
+      toast('Vui lòng nhập số lượng tồn kho')
+      return
+    }
+
+    if (filtered.length === 0) {
+      toast('Không có sản phẩm để cập nhật')
+      return
+    }
+
+    setBulkSaving(true)
+    const results = await Promise.all(
+      filtered.map(product =>
+        update(product.id, {
+          stock: Number(bulkStockValue),
+        })
+      )
+    )
+
+    const failed = results.find(result => result.error)
+    if (failed?.error) {
+      toast('Lỗi: ' + failed.error.message)
+      setBulkSaving(false)
+      return
+    }
+
+    toast(`Đã cập nhật tồn kho ${filtered.length} sản phẩm`)
+    resetBulkStock()
+    setBulkSaving(false)
   }
 
   return (
@@ -94,14 +144,7 @@ export default function ProductsPage() {
         {/* FORM CARD */}
         <div className="card">
           <div className="card-header">
-            <span className="card-title">
-              {editingId ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}
-            </span>
-            {editingId && (
-              <button className="btn btn-ghost btn-sm" onClick={cancelEdit}>
-                Huỷ
-              </button>
-            )}
+            <span className="card-title">Thêm sản phẩm mới</span>
           </div>
           <div className="form-row">
             <div className="field field-lg">
@@ -153,7 +196,7 @@ export default function ProductsPage() {
                   <rect x="5" y="9" width="6" height="5" rx="0.5"/>
                   <rect x="5" y="2" width="5" height="4" rx="0.5"/>
                 </svg>
-                {editingId ? 'Cập nhật' : 'Lưu'}
+                Lưu
               </button>
             </div>
           </div>
@@ -169,17 +212,34 @@ export default function ProductsPage() {
               <span className="card-title">Danh sách sản phẩm</span>
               <span className="badge badge-gray">{filtered.length}</span>
             </div>
-            <div className="search-wrap">
-              <svg viewBox="0 0 24 24">
-                <circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/>
-              </svg>
+            <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', justifyContent:'flex-end' }}>
               <input
-                type="text"
-                placeholder="Tìm kiếm..."
-                style={{ width:200 }}
-                value={search}
-                onChange={e => setSearch(e.target.value)}
+                type="number"
+                min="0"
+                placeholder="Tồn kho áp dụng"
+                value={bulkStockValue}
+                onChange={e => setBulkStockValue(e.target.value)}
+                style={{ width: 140 }}
               />
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={handleBulkStockSave}
+                disabled={!bulkStockValue || bulkSaving || filtered.length === 0}
+              >
+                {bulkSaving ? 'Đang lưu tồn kho...' : 'Lưu tồn kho hàng loạt'}
+              </button>
+              <div className="search-wrap">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/>
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Tìm kiếm..."
+                  style={{ width:200 }}
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                />
+              </div>
             </div>
           </div>
           <div className="table-wrap">
@@ -208,9 +268,32 @@ export default function ProductsPage() {
                   filtered.map((p, i) => (
                     <tr key={p.id}>
                       <td className="num" style={{ color:'var(--muted)' }}>{i + 1}</td>
-                      <td style={{ fontWeight:500 }}>{p.name}</td>
+                      <td style={{ fontWeight:500 }}>
+                        {inlineEditingId === p.id ? (
+                          <input
+                            type="text"
+                            value={inlineName}
+                            onChange={e => setInlineName(e.target.value)}
+                            style={{ width: '100%' }}
+                          />
+                        ) : (
+                          p.name
+                        )}
+                      </td>
                       <td><span className="badge badge-gray">{p.unit}</span></td>
-                      <td className="num">{fmt(p.price)}</td>
+                      <td className="num">
+                        {inlineEditingId === p.id ? (
+                          <input
+                            type="number"
+                            min="0"
+                            value={inlinePrice}
+                            onChange={e => setInlinePrice(e.target.value)}
+                            style={{ width: '100%', textAlign: 'right' }}
+                          />
+                        ) : (
+                          fmt(p.price)
+                        )}
+                      </td>
                       <td className="num">{p.stock}</td>
                       <td>
                         {p.stock > 0
@@ -218,16 +301,36 @@ export default function ProductsPage() {
                           : <span className="badge badge-red">Hết hàng</span>}
                       </td>
                       <td className="actions">
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => startEdit(p)}
-                        >
-                          Sửa
-                        </button>
+                        {inlineEditingId === p.id ? (
+                          <>
+                            <button
+                              className="btn btn-primary btn-sm"
+                              onClick={() => handleInlineSave(p.id)}
+                              disabled={saving}
+                            >
+                              Lưu
+                            </button>
+                            <button
+                              className="btn btn-ghost btn-sm"
+                              style={{ marginLeft:4 }}
+                              onClick={cancelInlineEdit}
+                            >
+                              Huỷ
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => startInlineEdit(p)}
+                          >
+                            Sửa
+                          </button>
+                        )}
                         <button
                           className="btn btn-danger btn-sm"
                           style={{ marginLeft:4 }}
                           onClick={() => handleDelete(p.id)}
+                          disabled={saving && inlineEditingId === p.id}
                         >
                           Xoá
                         </button>

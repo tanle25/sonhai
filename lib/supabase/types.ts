@@ -83,6 +83,10 @@ export interface Database {
           subtext: string
           phone: string
           address: string
+          bank_name: string
+          bank_account_name: string
+          bank_account_number: string
+          invoice_template: string
           updated_at: string
         }
         Insert: {
@@ -91,6 +95,10 @@ export interface Database {
           subtext?: string
           phone?: string
           address?: string
+          bank_name?: string
+          bank_account_name?: string
+          bank_account_number?: string
+          invoice_template?: string
           updated_at?: string
         }
         Update: {
@@ -99,6 +107,10 @@ export interface Database {
           subtext?: string
           phone?: string
           address?: string
+          bank_name?: string
+          bank_account_name?: string
+          bank_account_number?: string
+          invoice_template?: string
           updated_at?: string
         }
       }

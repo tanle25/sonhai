@@ -14,6 +14,10 @@ const BILL_DEFAULTS = {
   subtext: 'Cà phê & Đồ uống',
   phone: '0909 123 456',
   address: '123 Đường ABC, Quận 1, TP.HCM',
+  bank_name: '',
+  bank_account_name: '',
+  bank_account_number: '',
+  invoice_template: 'modern',
 }
 
 export default function SalesPage() {
@@ -89,54 +93,61 @@ export default function SalesPage() {
     }
 
     setOrdering(true)
+    try {
+      const customer = {
+        name: customerName.trim(),
+        phone: customerPhone.trim(),
+        address: customerAddress.trim(),
+      }
 
-    const customer = {
-      name: customerName.trim(),
-      phone: customerPhone.trim(),
-      address: customerAddress.trim(),
-    }
+      const { data, error } = await createOrder(cart, total, customer)
+      if (error) {
+        toast('Lỗi: ' + error.message)
+        return
+      }
 
-    const { data, error } = await createOrder(cart, total, customer)
-    if (error) {
+      const createdAt = data?.created_at ? new Date(data.created_at) : new Date()
+      const orderNumber = data?.order_number || `TMP-${createdAt.getTime()}`
+      const blob = await pdf(
+        <InvoicePDF
+          storeName={info.store_name}
+          tagline={info.subtext}
+          phone={info.phone}
+          address={info.address}
+          bankName={info.bank_name}
+          bankAccountName={info.bank_account_name}
+          bankAccountNumber={info.bank_account_number}
+          customerName={customer.name}
+          customerPhone={customer.phone}
+          customerAddress={customer.address}
+          items={cart}
+          total={total}
+          orderNumber={orderNumber}
+          invoiceTemplate={info.invoice_template}
+          createdAt={createdAt}
+        />
+      ).toBlob()
+
+      const previewUrl = URL.createObjectURL(blob)
+      const previewWindow = window.open(previewUrl, '_blank')
+
+      if (!previewWindow) {
+        URL.revokeObjectURL(previewUrl)
+        toast('Trình duyệt chặn popup xem PDF!')
+        return
+      }
+
+      setCart([])
+      setCustomerName('')
+      setCustomerPhone('')
+      setCustomerAddress('')
+      toast('Đã mở xem trước PDF')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Không thể tạo PDF'
+      toast('Lỗi: ' + message)
+    } finally {
       setOrdering(false)
-      toast('Lỗi: ' + error.message)
-      return
     }
-
-    const createdAt = data?.created_at ? new Date(data.created_at) : new Date()
-    const orderNumber = data?.order_number || `TMP-${createdAt.getTime()}`
-    const blob = await pdf(
-      <InvoicePDF
-        storeName={info.store_name}
-        tagline={info.subtext}
-        phone={info.phone}
-        address={info.address}
-        customerName={customer.name}
-        customerPhone={customer.phone}
-        customerAddress={customer.address}
-        items={cart}
-        total={total}
-        orderNumber={orderNumber}
-        createdAt={createdAt}
-      />
-    ).toBlob()
-
-    const previewUrl = URL.createObjectURL(blob)
-    const previewWindow = window.open(previewUrl, '_blank')
-
-    if (!previewWindow) {
-      URL.revokeObjectURL(previewUrl)
-      setOrdering(false)
-      toast('Trình duyệt chặn popup xem PDF!')
-      return
-    }
-
-    setCart([])
-    setCustomerName('')
-    setCustomerPhone('')
-    setCustomerAddress('')
-    setOrdering(false)
-    toast('Đã mở xem trước PDF')
   }
 
   return (

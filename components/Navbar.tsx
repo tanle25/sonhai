@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 
-export default function Navbar({ active }: { active: 'products' | 'sales' }) {
+export default function Navbar({ active }: { active: 'products' | 'sales' | 'settings' }) {
   const router = useRouter()
   const { signOut } = useAuth()
 
@@ -34,6 +34,12 @@ export default function Navbar({ active }: { active: 'products' | 'sales' }) {
           onClick={() => router.push('/sales')}
         >
           Bán hàng
+        </button>
+        <button
+          className={`nav-tab ${active === 'settings' ? 'active' : ''}`}
+          onClick={() => router.push('/settings')}
+        >
+          Cài đặt
         </button>
       </div>
       <div className="nav-spacer"></div>
