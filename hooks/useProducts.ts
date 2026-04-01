@@ -57,7 +57,15 @@ export function useProducts() {
   }
 
   const remove = async (id: string) => {
+    const previousProducts = products
+    setProducts(prev => prev.filter(product => product.id !== id))
+
     const { error } = await supabase.from('products').delete().eq('id', id)
+
+    if (error) {
+      setProducts(previousProducts)
+    }
+
     return { error }
   }
 
